@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { buildBeatMap, firstBeatOfLine, locateBeat } from '../utils/easyscoreFormat'
+import GlassesLink from './GlassesLink'
 import Metronome from './Metronome'
 import './PerformanceMode.css'
 
@@ -44,6 +45,10 @@ const PerformanceMode = () => {
   const precountStepRef = useRef(0)
   const holdBeatRef = useRef(false) // il primo beat dopo il conteggio resta quello toccato
   const [countIn, setCountIn] = useState(null) // numero del conteggio mostrato a schermo
+  const [phase, setPhase] = useState(() => {
+    if (!isTabSala) return 'idle'
+    return (currentScore.precount || 0) > 0 ? 'count-in' : 'running'
+  })
 
   const startCountIn = (precount) => {
     precountLeftRef.current = precount || 0
@@ -56,9 +61,11 @@ const PerformanceMode = () => {
       precountLeftRef.current -= 1
       precountStepRef.current += 1
       setCountIn(precountStepRef.current)
+      setPhase('count-in')
       return
     }
     setCountIn(null)
+    setPhase('running')
     if (holdBeatRef.current) {
       holdBeatRef.current = false
       return
@@ -75,6 +82,7 @@ const PerformanceMode = () => {
     setBeat(0)
     holdBeatRef.current = false
     startCountIn(isTabSala ? currentScore.precount : 0)
+    setPhase(!isTabSala ? 'idle' : (currentScore.precount || 0) > 0 ? 'count-in' : 'running')
     if (scoreViewerRef.current) scoreViewerRef.current.scrollTop = 0
   }, [currentScore?.id])
 
@@ -296,9 +304,12 @@ const PerformanceMode = () => {
   }
 
   const handlePlayPause = () => {
+    const nextPlaying = !isPlaying
     // Prima che il metronomo riparta, così il primo click è già un click di conteggio
-    startCountIn(!isPlaying && isTabSala ? currentScore.precount : 0)
-    setIsPlaying(!isPlaying)
+    startCountIn(nextPlaying && isTabSala ? currentScore.precount : 0)
+    if (!nextPlaying) setPhase(beat > 0 ? 'paused' : 'idle')
+    else setPhase(isTabSala && (currentScore.precount || 0) > 0 ? 'count-in' : 'running')
+    setIsPlaying(nextPlaying)
   }
 
   const togglePortraitMode = () => {
@@ -358,6 +369,13 @@ const PerformanceMode = () => {
         </div>
         <div className="score-title">{currentScore.name}</div>
         <div className="header-actions">
+          <GlassesLink
+            score={isTabSala ? currentScore : null}
+            beat={beat}
+            bpm={currentBPM}
+            phase={phase}
+            countIn={countIn}
+          />
           <button 
             className="portrait-button" 
             onClick={togglePortraitMode}
