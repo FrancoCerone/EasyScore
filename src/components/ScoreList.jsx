@@ -25,7 +25,7 @@ const StrictModeDroppable = ({ children, ...props }) => {
 }
 
 const ScoreList = () => {
-  const { scores, updateScore, reorderScores, setIsPerformanceMode, setCurrentScoreIndex, setScores } = useStore()
+  const { scores, updateScore, reorderScores, setIsPerformanceMode, setCurrentScoreIndex, setScores, clearAll } = useStore()
   const [editingBPM, setEditingBPM] = useState(null)
   const fileInputRef = useRef(null)
   
@@ -58,6 +58,20 @@ const ScoreList = () => {
     }
     setCurrentScoreIndex(0)
     setIsPerformanceMode(true)
+  }
+
+  const handleClear = async () => {
+    const confirmClear = window.confirm(
+      `Vuoi svuotare la scaletta?
+
+` +
+      `Verranno rimossi tutti i ${scores.length} spartiti salvati in questo browser.
+` +
+      `L'operazione non si può annullare: se ti serve, usa prima "Esporta JSON".`
+    )
+    if (confirmClear) {
+      await clearAll()
+    }
   }
 
   const handleExport = () => {
@@ -256,6 +270,9 @@ const ScoreList = () => {
           </button>
           <button className="btn btn-secondary" onClick={handleExport}>
             📤 Esporta JSON
+          </button>
+          <button className="btn btn-danger" onClick={handleClear}>
+            🗑️ Svuota lista
           </button>
           <button className="btn btn-primary" onClick={handlePlay}>
             ▶️ Play

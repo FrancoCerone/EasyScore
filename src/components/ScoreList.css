@@ -55,6 +55,18 @@
   transform: translateY(-1px);
 }
 
+.btn-danger {
+  background-color: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn-danger:hover {
+  background-color: var(--danger);
+  color: white;
+  transform: translateY(-1px);
+}
+
 .score-list-empty {
   text-align: center;
   padding: 3rem 1rem;
