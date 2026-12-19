@@ -22,6 +22,26 @@ const PerformanceMode = () => {
   const [isPortraitMode, setIsPortraitMode] = useState(false)
   const [currentBPM, setCurrentBPM] = useState(currentScore?.bpm || 120)
   const [currentZoom, setCurrentZoom] = useState(currentScore?.zoom || 100)
+  // Barra dello zoom nascosta: appare quando si muove il mouse (o si tocca lo schermo)
+  const [zoomBarVisible, setZoomBarVisible] = useState(false)
+  const zoomBarHoverRef = useRef(false)
+  useEffect(() => {
+    let timer
+    const show = () => {
+      setZoomBarVisible(true)
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (!zoomBarHoverRef.current) setZoomBarVisible(false)
+      }, 2500)
+    }
+    document.addEventListener('mousemove', show)
+    document.addEventListener('touchstart', show, { passive: true })
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('mousemove', show)
+      document.removeEventListener('touchstart', show)
+    }
+  }, [])
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
   const [imagePosition, setImagePosition] = useState({ x: 0, y: 0 })
@@ -560,7 +580,11 @@ const PerformanceMode = () => {
         )}
       </div>
 
-      <div className="zoom-controls">
+      <div
+        className={`zoom-controls ${zoomBarVisible ? '' : 'zoom-controls-hidden'}`}
+        onMouseEnter={() => { zoomBarHoverRef.current = true }}
+        onMouseLeave={() => { zoomBarHoverRef.current = false }}
+      >
         <button
           className="zoom-button"
           onClick={handleZoomOut}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import './StrudelPanel.css'
 
 // Editor Strudel (web component <strudel-editor> di @strudel/repl) sotto lo spartito.
@@ -35,19 +35,59 @@ const activeRanges = (pattern, t) => {
 }
 
 // Vista del codice per la modalità ruotata: CodeMirror non supporta la rotazione CSS
-// (disegna solo un paio di righe), quindi qui il testo è semplice e si evidenzia da sé.
+// (disegna solo un paio di righe), quindi qui il codice è in sola lettura, con i colori
+// della sintassi e le parti suonate evidenziate.
+const TOKEN_RE = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|return|true|false|null)\b|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)(?=\s*:)/g
+const TOKEN_CLASSES = [null, 'tk-comment', 'tk-string', 'tk-number', 'tk-keyword', 'tk-function', 'tk-property']
+
+// Colori della sintassi: [inizio, fine, classe] per ogni parola riconosciuta
+const tokenize = (code) => {
+  const tokens = []
+  for (const m of code.matchAll(TOKEN_RE)) {
+    const group = m.findIndex((g, i) => i > 0 && g !== undefined)
+    tokens.push([m.index, m.index + m[0].length, TOKEN_CLASSES[group]])
+  }
+  return tokens
+}
+
 const CodeView = ({ code, ranges }) => {
-  const parts = []
-  let pos = 0
-  ranges.forEach(([start, end], i) => {
-    if (end <= pos) return
-    start = Math.max(start, pos)
-    if (start > pos) parts.push(code.slice(pos, start))
-    parts.push(<mark key={i}>{code.slice(start, end)}</mark>)
-    pos = end
-  })
-  parts.push(code.slice(pos))
-  return <pre className="strudel-codeview">{parts}</pre>
+  const tokens = useMemo(() => tokenize(code), [code])
+  const preRef = useRef(null)
+
+  // Spezza il testo ai bordi di parole colorate e parti suonate
+  const parts = useMemo(() => {
+    const cuts = new Set([0, code.length])
+    tokens.forEach(([s, e]) => { cuts.add(s); cuts.add(e) })
+    ranges.forEach(([s, e]) => { cuts.add(s); cuts.add(e) })
+    const points = [...cuts].filter((p) => p >= 0 && p <= code.length).sort((a, b) => a - b)
+    const out = []
+    let t = 0
+    for (let i = 0; i < points.length - 1; i++) {
+      const [s, e] = [points[i], points[i + 1]]
+      while (t < tokens.length && tokens[t][1] <= s) t++
+      const cls = t < tokens.length && tokens[t][0] <= s ? tokens[t][2] : null
+      const marked = ranges.some(([rs, re]) => rs <= s && e <= re)
+      const text = code.slice(s, e)
+      if (marked) out.push(<mark key={s} className={cls || undefined}>{text}</mark>)
+      else if (cls) out.push(<span key={s} className={cls}>{text}</span>)
+      else out.push(text)
+    }
+    return out
+  }, [code, tokens, ranges])
+
+  // Tiene in vista la prima parte suonata delle battute (le altre sono in fondo al codice)
+  useEffect(() => {
+    const wrap = preRef.current?.parentElement
+    const marks = preRef.current?.querySelectorAll('mark')
+    if (!wrap || !marks?.length) return
+    const mark = marks[0]
+    const top = mark.offsetTop - wrap.offsetTop
+    if (top < wrap.scrollTop + 20 || top > wrap.scrollTop + wrap.clientHeight - 40) {
+      wrap.scrollTo({ top: Math.max(0, top - wrap.clientHeight / 3), behavior: 'smooth' })
+    }
+  }, [parts])
+
+  return <pre className="strudel-codeview" ref={preRef}>{parts}</pre>
 }
 
 const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, rotated = false, onCycle, onStartedChange, onPlayPause }) => {

@@ -145,6 +145,14 @@
   backdrop-filter: blur(10px);
   border-radius: 0 0 0.75rem 0.75rem;
   margin: 0 1rem;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Nascosta finché non si muove il mouse */
+.zoom-controls.zoom-controls-hidden {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
 }
 
 .zoom-button {
