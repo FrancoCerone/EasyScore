@@ -4,6 +4,7 @@ import { buildBeatMap, firstBeatOfLine, locateBeat } from '../utils/easyscoreFor
 import GlassesLink from './GlassesLink'
 import Metronome from './Metronome'
 import StrudelPanel from './StrudelPanel'
+import useWakeLock from '../utils/useWakeLock'
 import './PerformanceMode.css'
 
 const PerformanceMode = () => {
@@ -17,6 +18,8 @@ const PerformanceMode = () => {
   } = useStore()
 
   const currentScore = scores[currentScoreIndex]
+  // Lo schermo non si spegne mentre si legge lo spartito
+  useWakeLock(true)
   // Con Strudel si parte fermi: l'audio va avviato dal Play
   const [isPlaying, setIsPlaying] = useState(!currentScore?.strudel)
   const [isPortraitMode, setIsPortraitMode] = useState(false)
