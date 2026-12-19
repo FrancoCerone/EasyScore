@@ -136,7 +136,7 @@ const PerformanceMode = () => {
   const handleStrudelStarted = useCallback((started) => {
     setIsPlaying(started)
     if (!started) {
-      setStrudelStart(lastCycleRef.current)
+      setStrudelStart(Math.floor(lastCycleRef.current))
       setCountIn(null)
       setPhase(prev => (prev === 'idle' ? 'idle' : 'paused'))
     }
@@ -170,7 +170,7 @@ const PerformanceMode = () => {
     const index = Math.min(line.beats - 1, Math.max(0, Math.floor((e.nativeEvent.offsetX / width) * line.beats)))
     setBeat(firstBeat + index)
     if (strudel) {
-      // Strudel riparte proprio da questo beat (il conteggio iniziale sta prima del brano)
+      // Strudel suona il conteggio e poi riparte proprio da questo beat
       const cycle = (firstBeat + index - 1 + (currentScore.precount || 0)) / strudel.beatsPerCycle
       lastCycleRef.current = cycle
       setCountIn(null)
@@ -372,8 +372,8 @@ const PerformanceMode = () => {
     const nextPlaying = !isPlaying
     if (strudel) {
       if (!nextPlaying) {
-        // Pausa: al prossimo Play si riprende da qui
-        setStrudelStart(lastCycleRef.current)
+        // Pausa: al prossimo Play conteggio e poi si riprende dall'inizio di questa battuta
+        setStrudelStart(Math.floor(lastCycleRef.current))
         setCountIn(null)
         setPhase(beat > 0 ? 'paused' : 'idle')
       }
@@ -615,6 +615,7 @@ const PerformanceMode = () => {
           isPlaying={isPlaying}
           startCycle={strudelStart}
           seek={strudelSeek}
+          precountCycles={(currentScore.precount || 0) / strudel.beatsPerCycle}
           onCycle={handleStrudelCycle}
           onStartedChange={handleStrudelStarted}
           onPlayPause={handlePlayPause}

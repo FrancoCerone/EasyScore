@@ -6,12 +6,29 @@ import './StrudelPanel.css'
 // e la si passa a onCycle. Play/pausa arrivano dal genitore con isPlaying.
 //
 // Lo scheduler di Strudel non riprende bene dopo pause() (recupera il tempo passato),
-// quindi la pausa è uno stop e il play riparte sempre dal ciclo indicato (startAt).
+// quindi la pausa è uno stop e il play riparte sempre da capo dello scheduler.
+//
+// Precount: il codice inizia con il conteggio (i primi precountCycles cicli). Per
+// ripartire dal ciclo T del brano si suona prima il conteggio e poi il brano spostato:
+// cicli dello scheduler [0, P) = conteggio, [P, …) = brano dal ciclo T (offset T - P).
+// Lo spostamento si applica a ogni pattern caricato, anche a quelli valutati dall'editor.
 
 const loadRepl = () => import('@strudel/repl')
 
-const StrudelPanel = ({ code, isPlaying, startCycle, seek, onCycle, onStartedChange, onPlayPause }) => {
+const shiftAfterPrecount = (pattern, precountCycles, offset) => {
+  if (!pattern || offset <= 0) return pattern
+  const P = precountCycles
+  const begin = (hap) => hap.whole?.begin?.valueOf()
+  const countIn = pattern.filterHaps((hap) => hap.whole && begin(hap) < P)
+  const song = pattern.early(offset).filterHaps((hap) => hap.whole && begin(hap) >= P)
+  return countIn.stack(song)
+}
+
+const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, onCycle, onStartedChange, onPlayPause }) => {
   const lastSeekRef = useRef(seek)
+  const offsetRef = useRef(0) // ciclo del brano = ciclo dello scheduler + offset (dopo il conteggio)
+  const precountRef = useRef(precountCycles)
+  precountRef.current = precountCycles
   const hostRef = useRef(null)
   const elementRef = useRef(null)
   const [status, setStatus] = useState('loading') // loading | ready | error
@@ -39,6 +56,11 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, onCycle, onStartedCha
         })
         host.appendChild(el)
         elementRef.current = el
+        // Ogni pattern caricato passa dallo spostamento dopo il conteggio
+        const scheduler = el.editor.repl.scheduler
+        const setPattern = scheduler.setPattern.bind(scheduler)
+        scheduler.setPattern = (pattern, autostart) =>
+          setPattern(shiftAfterPrecount(pattern, precountRef.current, offsetRef.current), autostart)
         setStatus('ready')
       })
       .catch((err) => {
@@ -84,11 +106,12 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, onCycle, onStartedCha
         // stop() toglie anche l'evidenziazione del codice: si valuta dopo, così
         // l'editor la ricostruisce (e applica eventuali modifiche fatte al codice)
         if (scheduler.started) scheduler.stop()
+        // Si parte sempre dal conteggio; il brano riprende dal ciclo richiesto
+        offsetRef.current = Math.max(0, (startCycle || 0) - precountRef.current)
         await editor.evaluate(false)
         if (editor.repl.state.evalError || cancelled) return
-        const cycle = Math.max(0, startCycle || 0)
-        scheduler.lastEnd = cycle
-        scheduler.lastBegin = cycle
+        scheduler.lastEnd = 0
+        scheduler.lastBegin = 0
         scheduler.lastTick = scheduler.getTime()
         await scheduler.start()
       } catch (err) {
@@ -109,7 +132,9 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, onCycle, onStartedCha
     const loop = () => {
       const scheduler = elementRef.current?.editor?.repl?.scheduler
       if (scheduler?.started && !startingRef.current) {
-        onCycleRef.current?.(scheduler.now())
+        const cycle = scheduler.now()
+        // Durante il conteggio il ciclo è quello dello scheduler, poi quello del brano
+        onCycleRef.current?.(cycle < precountRef.current ? cycle : cycle + offsetRef.current)
       }
       frame = requestAnimationFrame(loop)
     }

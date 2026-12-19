@@ -85,7 +85,9 @@ beatSuonati = floor(ciclo * beatsPerCycle)
 beat        = beatSuonati + 1 - precount
 ```
 
-Con `precount` maggiore di 0 i primi `precount` beat del codice sono il conteggio iniziale: il codice deve quindi iniziare con quel conteggio (per esempio una battuta di charleston). Quando `beat` supera l'ultimo beat dello spartito, EasyScore ferma Strudel e torna all'inizio. Toccando un rigo, Strudel riparte dal beat toccato.
+Con `precount` maggiore di 0 i primi `precount` beat del codice sono il conteggio iniziale: il codice deve quindi iniziare con quel conteggio (per esempio una battuta di charleston). Quando `beat` supera l'ultimo beat dello spartito, EasyScore ferma Strudel e torna all'inizio.
+
+Ogni partenza suona prima il conteggio: da capo, dopo una pausa (si riprende dall'inizio della battuta in cui ci si era fermati) e dopo aver toccato un rigo (si riprende dal beat toccato). EasyScore suona i primi `precount` beat del codice e poi salta al punto del brano da cui ripartire.
 
 ## Numerazione dei beat
 
