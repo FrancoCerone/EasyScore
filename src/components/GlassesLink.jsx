@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createGlassesLink } from '../sync/publishSession'
-import { defaultRelayUrl, isRelayUrl, normalizeSession, toScorePayload } from '../sync/protocol'
+import {
+  DEFAULT_SESSION,
+  defaultRelayUrl,
+  isRelayUrl,
+  normalizeSession,
+  toScorePayload
+} from '../sync/protocol'
 import './GlassesLink.css'
 
 const SESSION_KEY = 'easyscore-glasses-session'
@@ -16,7 +22,7 @@ const statusLabel = {
 
 const GlassesLink = ({ score, beat, bpm, phase, countIn }) => {
   const [open, setOpen] = useState(false)
-  const [session, setSession] = useState(() => localStorage.getItem(SESSION_KEY) || '')
+  const [session, setSession] = useState(() => localStorage.getItem(SESSION_KEY) || DEFAULT_SESSION)
   const [relay, setRelay] = useState(() => localStorage.getItem(RELAY_KEY) || defaultRelayUrl(window.location))
   const [linked, setLinked] = useState(false)
   const [status, setStatus] = useState('spento')

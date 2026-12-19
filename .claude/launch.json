@@ -23,6 +23,25 @@
         "4173"
       ],
       "port": 4173
+    },
+    {
+      "name": "glasses-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../glasses",
+        "run",
+        "dev"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "relay",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "sync-relay.mjs"
+      ],
+      "port": 8787
     }
   ]
 }

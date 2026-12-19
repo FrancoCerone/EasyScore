@@ -21,16 +21,21 @@ test('due battute da un rigo da 8 beat con highlight 4', () => {
   assert.equal(measures[0].rect.h, line.h)
 })
 
-test('la finestra mostra precedente, corrente e successiva', () => {
+test('la finestra è una pagina 3×2 e cambia ogni 6 battute', () => {
   const measures = buildMeasures([{
-    lines: [{ x: 0, y: 0, w: 1, h: 0.1, beats: 12, highlight: 4 }]
+    lines: [{ x: 0, y: 0, w: 1, h: 0.1, beats: 32, highlight: 4 }]
   }])
-  const window = measureWindow(measures, 6)
-  assert.equal(window.current.firstBeat, 5)
-  assert.equal(window.prev.firstBeat, 1)
-  assert.equal(window.next.firstBeat, 9)
-  assert.equal(window.cursor, 1 / 4)
-  assert.equal(window.placed, true)
+  const first = measureWindow(measures, 6)
+  assert.equal(first.slots[0].firstBeat, 1)
+  assert.equal(first.slots[1].firstBeat, 5)
+  assert.equal(first.currentIndex, 1)
+  assert.equal(first.cursor, 1 / 4)
+  assert.equal(first.slots[5].firstBeat, 21)
+
+  const nextPage = measureWindow(measures, 25)
+  assert.equal(nextPage.slots[0].firstBeat, 25)
+  assert.equal(nextPage.currentIndex, 0)
+  assert.equal(nextPage.slots[2], null)
 })
 
 test('il beat previsto avanza solo mentre si suona', () => {

@@ -3,6 +3,9 @@
 
 export const PROTOCOL_VERSION = 1
 
+/** Codice sessione proposto di default: uguale negli occhiali (glasses/src/sync/protocol.ts). */
+export const DEFAULT_SESSION = '1234'
+
 export const normalizeSession = (value) => {
   const session = String(value ?? '').trim()
   if (!session || session.length > 32) return ''
@@ -11,10 +14,15 @@ export const normalizeSession = (value) => {
 
 export const isRelayUrl = (value) => /^wss?:\/\/\S+$/i.test(String(value ?? '').trim())
 
-export const defaultRelayUrl = (locationLike) => {
+/** Percorso del relay sulla stessa origine della pagina: il dev server lo inoltra alla porta 8787. */
+export const RELAY_PATH = '/relay'
+
+export const defaultRelayUrl = (locationLike, configured = import.meta.env?.VITE_RELAY_URL) => {
+  if (configured && isRelayUrl(configured)) return String(configured).trim()
+  // Stessa origine: in https diventa wss:// senza certificati o porte in più.
   const protocol = locationLike?.protocol === 'https:' ? 'wss:' : 'ws:'
-  const host = locationLike?.hostname || '127.0.0.1'
-  return `${protocol}//${host}:8787`
+  const host = locationLike?.host || '127.0.0.1:3000'
+  return `${protocol}//${host}${RELAY_PATH}`
 }
 
 /** Spartito da mandare una volta: pagine, righi, niente beat. */
@@ -99,30 +107,35 @@ export const buildMeasures = (pages = []) => {
   return measures
 }
 
-/** Tre battute: precedente, corrente, successiva. Il cursore è 0…1 nella corrente. */
+/** Pagina da 6 battute, letta a righe su una griglia 3×2. */
+export const MEASURE_WINDOW = 6
+
+const blankWindow = () => ({
+  slots: Array(MEASURE_WINDOW).fill(null),
+  currentIndex: -1,
+  cursor: 0,
+  placed: false
+})
+
 export const measureWindow = (measures, beat) => {
-  if (!measures.length) {
-    return { prev: null, current: null, next: null, cursor: 0, placed: false }
+  if (!measures.length) return blankWindow()
+
+  let index = -1
+  if (beat >= 1) {
+    index = measures.findIndex(
+      (measure) => beat >= measure.firstBeat && beat < measure.firstBeat + measure.beats
+    )
+    if (index < 0) index = measures.length - 1
   }
-  if (beat < 1) {
-    return {
-      prev: null,
-      current: measures[0],
-      next: measures[1] ?? null,
-      cursor: 0,
-      placed: false
-    }
-  }
-  let index = measures.findIndex(
-    (measure) => beat >= measure.firstBeat && beat < measure.firstBeat + measure.beats
-  )
-  if (index < 0) index = measures.length - 1
+  const origin = index < 0 ? 0 : Math.floor(index / MEASURE_WINDOW) * MEASURE_WINDOW
+  const slots = Array.from({ length: MEASURE_WINDOW }, (_, slot) => measures[origin + slot] ?? null)
+  if (index < 0) return { slots, currentIndex: -1, cursor: 0, placed: false }
+
   const current = measures[index]
   const local = Math.min(current.beats, Math.max(0, beat - current.firstBeat))
   return {
-    prev: measures[index - 1] ?? null,
-    current,
-    next: measures[index + 1] ?? null,
+    slots,
+    currentIndex: index - origin,
     cursor: current.beats > 0 ? local / current.beats : 0,
     placed: true
   }
