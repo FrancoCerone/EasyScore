@@ -105,7 +105,8 @@ const PerformanceMode = () => {
 
   // Posizione di Strudel (in cicli) → conteggio iniziale e beat dello spartito
   const handleStrudelCycle = useCallback((cycle) => {
-    if (!strudel || !beatMap) return
+    // Appena dopo l'avvio Strudel può dare un ciclo appena negativo: si aspetta lo 0
+    if (!strudel || !beatMap || cycle < 0) return
     lastCycleRef.current = cycle
     const precount = currentScore.precount || 0
     const elapsed = Math.floor(cycle * strudel.beatsPerCycle + 1e-6) // beat già suonati
@@ -172,6 +173,7 @@ const PerformanceMode = () => {
       // Strudel riparte proprio da questo beat (il conteggio iniziale sta prima del brano)
       const cycle = (firstBeat + index - 1 + (currentScore.precount || 0)) / strudel.beatsPerCycle
       lastCycleRef.current = cycle
+      setCountIn(null)
       setStrudelStart(cycle)
       setStrudelSeek(n => n + 1)
       return
