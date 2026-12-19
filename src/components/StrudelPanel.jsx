@@ -1,4 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  getSecondOutput,
+  installSecondOutput,
+  isSecondOutputSupported,
+  listAudioOutputs,
+  resumeSecondOutput,
+  setSecondOutput
+} from '../utils/secondAudioOutput'
 import './StrudelPanel.css'
 
 // Editor Strudel (web component <strudel-editor> di @strudel/repl) sotto lo spartito.
@@ -13,7 +21,65 @@ import './StrudelPanel.css'
 // cicli dello scheduler [0, P) = conteggio, [P, …) = brano dal ciclo T (offset T - P).
 // Lo spostamento si applica a ogni pattern caricato, anche a quelli valutati dall'editor.
 
-const loadRepl = () => import('@strudel/repl')
+// La copia verso la seconda uscita va installata prima che Strudel colleghi l'audio
+const loadRepl = () => {
+  installSecondOutput()
+  return import('@strudel/repl')
+}
+
+// Selettore della seconda uscita audio (per esempio il jack, mentre Strudel suona sul Bluetooth)
+const SecondOutputPicker = () => {
+  const [outputs, setOutputs] = useState(null)
+  const [selected, setSelected] = useState(getSecondOutput())
+  const [problem, setProblem] = useState(null)
+
+  if (!isSecondOutputSupported()) return null
+
+  const scan = async () => {
+    try {
+      setOutputs(await listAudioOutputs())
+      setProblem(null)
+    } catch (err) {
+      setProblem('Uscite non disponibili')
+      console.warn('Elenco uscite audio:', err)
+    }
+  }
+
+  const choose = async (id) => {
+    if (id === '__scan') {
+      await scan()
+      return
+    }
+    setSelected(id)
+    try {
+      await setSecondOutput(id)
+      setProblem(null)
+    } catch (err) {
+      setProblem('Uscita non raggiungibile')
+      console.warn('Seconda uscita audio:', err)
+    }
+  }
+
+  const known = outputs?.some((o) => o.deviceId === selected)
+  return (
+    <label className="strudel-output" title="Strudel suona sull'uscita di sistema e anche su questa">
+      <span>🎧 Anche su</span>
+      <select
+        value={selected}
+        onChange={(e) => choose(e.target.value)}
+        onFocus={() => { if (!outputs) scan() }}
+      >
+        <option value="">nessuna</option>
+        {selected && !known && <option value={selected}>uscita scelta</option>}
+        {outputs?.map((o) => (
+          <option key={o.deviceId} value={o.deviceId}>{o.label}</option>
+        ))}
+        {!outputs && <option value="__scan">Cerca uscite…</option>}
+      </select>
+      {problem && <span className="strudel-error">{problem}</span>}
+    </label>
+  )
+}
 
 const shiftAfterPrecount = (pattern, precountCycles, offset) => {
   if (!pattern || offset <= 0) return pattern
@@ -189,6 +255,7 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, r
         scheduler.lastBegin = 0
         scheduler.lastTick = scheduler.getTime()
         await scheduler.start()
+        resumeSecondOutput()
       } catch (err) {
         console.error('Strudel: avvio fallito', err)
         setError(String(err?.message || err))
@@ -255,6 +322,7 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, r
         {status === 'error' && 'Strudel non disponibile'}
         {status === 'ready' && !error && (isPlaying ? 'Strudel suona' : 'Strudel pronto · Play o Spazio per partire')}
         {error && <span className="strudel-error">Errore: {error}</span>}
+        <SecondOutputPicker />
       </div>
       {/* L'editor resta montato anche in verticale: è lui che valuta e fa suonare il codice */}
       <div className={`strudel-host ${rotated ? 'strudel-host-hidden' : ''}`} ref={hostRef} />
