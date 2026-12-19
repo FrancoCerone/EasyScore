@@ -24,7 +24,37 @@ const shiftAfterPrecount = (pattern, precountCycles, offset) => {
   return countIn.stack(song)
 }
 
-const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, onCycle, onStartedChange, onPlayPause }) => {
+// Parti del codice suonate al ciclo t (posizioni nel testo, come le evidenzia Strudel)
+const activeRanges = (pattern, t) => {
+  const ranges = []
+  for (const hap of pattern.queryArc(t, t + 1e-4)) {
+    if (!hap.whole || hap.whole.begin.valueOf() > t || hap.whole.end.valueOf() <= t) continue
+    for (const loc of hap.context?.locations || []) ranges.push([loc.start, loc.end])
+  }
+  return ranges.sort((a, b) => a[0] - b[0])
+}
+
+// Vista del codice per la modalità ruotata: CodeMirror non supporta la rotazione CSS
+// (disegna solo un paio di righe), quindi qui il testo è semplice e si evidenzia da sé.
+const CodeView = ({ code, ranges }) => {
+  const parts = []
+  let pos = 0
+  ranges.forEach(([start, end], i) => {
+    if (end <= pos) return
+    start = Math.max(start, pos)
+    if (start > pos) parts.push(code.slice(pos, start))
+    parts.push(<mark key={i}>{code.slice(start, end)}</mark>)
+    pos = end
+  })
+  parts.push(code.slice(pos))
+  return <pre className="strudel-codeview">{parts}</pre>
+}
+
+const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, rotated = false, onCycle, onStartedChange, onPlayPause }) => {
+  const [ranges, setRanges] = useState([])
+  const rangesKeyRef = useRef('')
+  const rotatedRef = useRef(rotated)
+  rotatedRef.current = rotated
   const lastSeekRef = useRef(seek)
   const offsetRef = useRef(0) // ciclo del brano = ciclo dello scheduler + offset (dopo il conteggio)
   const precountRef = useRef(precountCycles)
@@ -61,6 +91,11 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, o
         const setPattern = scheduler.setPattern.bind(scheduler)
         scheduler.setPattern = (pattern, autostart) =>
           setPattern(shiftAfterPrecount(pattern, precountRef.current, offsetRef.current), autostart)
+        // Valuta subito senza suonare: compaiono gli slider e si caricano i suoni
+        startingRef.current = true
+        Promise.resolve(el.editor.evaluate(false))
+          .catch((err) => console.warn('Strudel: prima valutazione fallita', err))
+          .finally(() => { startingRef.current = false })
         setStatus('ready')
       })
       .catch((err) => {
@@ -125,6 +160,18 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, o
     return () => { cancelled = true }
   }, [isPlaying, status, seek])
 
+  // Tornando in orizzontale CodeMirror va rimisurato: la rotazione gli falsa le misure
+  useEffect(() => {
+    if (rotated || status !== 'ready') return
+    const remeasure = () => elementRef.current?.editor?.editor?.requestMeasure()
+    const frame = requestAnimationFrame(remeasure)
+    const timer = setTimeout(remeasure, 400) // dopo la transizione della rotazione (0,3 s)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [rotated, status])
+
   // Posizione dello scheduler a ogni frame
   useEffect(() => {
     if (status !== 'ready') return
@@ -135,6 +182,17 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, o
         const cycle = scheduler.now()
         // Durante il conteggio il ciclo è quello dello scheduler, poi quello del brano
         onCycleRef.current?.(cycle < precountRef.current ? cycle : cycle + offsetRef.current)
+        if (rotatedRef.current && scheduler.pattern) {
+          const next = activeRanges(scheduler.pattern, cycle)
+          const key = next.join(';')
+          if (key !== rangesKeyRef.current) {
+            rangesKeyRef.current = key
+            setRanges(next)
+          }
+        }
+      } else if (rangesKeyRef.current) {
+        rangesKeyRef.current = ''
+        setRanges([])
       }
       frame = requestAnimationFrame(loop)
     }
@@ -158,7 +216,13 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, o
         {status === 'ready' && !error && (isPlaying ? 'Strudel suona' : 'Strudel pronto · Play o Spazio per partire')}
         {error && <span className="strudel-error">Errore: {error}</span>}
       </div>
-      <div className="strudel-host" ref={hostRef} />
+      {/* L'editor resta montato anche in verticale: è lui che valuta e fa suonare il codice */}
+      <div className={`strudel-host ${rotated ? 'strudel-host-hidden' : ''}`} ref={hostRef} />
+      {rotated && (
+        <div className="strudel-codeview-wrap">
+          <CodeView code={elementRef.current?.editor?.code ?? code} ranges={ranges} />
+        </div>
+      )}
     </div>
   )
 }

@@ -616,6 +616,7 @@ const PerformanceMode = () => {
           startCycle={strudelStart}
           seek={strudelSeek}
           precountCycles={(currentScore.precount || 0) / strudel.beatsPerCycle}
+          rotated={isPortraitMode}
           onCycle={handleStrudelCycle}
           onStartedChange={handleStrudelStarted}
           onPlayPause={handlePlayPause}
