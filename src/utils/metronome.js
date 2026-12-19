@@ -1,3 +1,5 @@
+import { excludeFromSecondOutput } from './secondAudioOutput'
+
 class Metronome {
   constructor() {
     this.audioContext = null
@@ -12,6 +14,8 @@ class Metronome {
   async init() {
     try {
       this.audioContext = new (window.AudioContext || window.webkitAudioContext)()
+      // Il metronomo suona solo sull'uscita di sistema, non sulla seconda uscita di Strudel
+      excludeFromSecondOutput(this.audioContext)
       await this.createAllSounds()
     } catch (error) {
       console.error('Error initializing metronome:', error)

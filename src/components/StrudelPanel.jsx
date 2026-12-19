@@ -5,7 +5,8 @@ import {
   isSecondOutputSupported,
   listAudioOutputs,
   resumeSecondOutput,
-  setSecondOutput
+  setSecondOutput,
+  setSecondOutputActive
 } from '../utils/secondAudioOutput'
 import './StrudelPanel.css'
 
@@ -176,6 +177,12 @@ const StrudelPanel = ({ code, isPlaying, startCycle, seek, precountCycles = 0, r
   onStartedRef.current = onStartedChange
 
   // Crea l'editor una volta per spartito
+  // La seconda uscita copia l'audio solo mentre questo pannello è aperto
+  useEffect(() => {
+    setSecondOutputActive(true)
+    return () => setSecondOutputActive(false)
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     const host = hostRef.current

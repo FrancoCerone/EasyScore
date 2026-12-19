@@ -6,6 +6,8 @@
 // collegato anche a un MediaStreamAudioDestinationNode; lo stream suona in un
 // elemento <audio> indirizzato al dispositivo scelto con setSinkId.
 // Va installato prima di caricare Strudel, che collega la sua uscita all'avvio.
+// La copia vale solo mentre il pannello Strudel è aperto (setSecondOutputActive):
+// gli altri suoni della pagina, come il metronomo, restano solo sull'uscita di sistema.
 // Funziona su Chrome e Edge per computer; su iOS e Android non c'è setSinkId.
 
 const STORAGE_KEY = 'easyscore.secondAudioOutput'
@@ -22,6 +24,8 @@ let installed = false
 let deviceId = ''
 let audioEl = null
 let originalConnect = null
+let active = false
+const excluded = new WeakSet() // AudioContext che non vanno copiati (metronomo)
 
 const teeFor = (context) => {
   let tee = tees.get(context)
@@ -34,7 +38,7 @@ const teeFor = (context) => {
 
 // Collega le sorgenti allo stream e lo fa suonare sul dispositivo scelto
 const route = async () => {
-  if (!deviceId) {
+  if (!deviceId || !active) {
     audioEl?.pause()
     return
   }
@@ -66,16 +70,27 @@ const disconnectTees = () => {
 
 export const isSecondOutputSupported = () => supported
 
+// Esclude dalla copia un AudioContext che non è di Strudel (per esempio il metronomo)
+export const excludeFromSecondOutput = (context) => {
+  if (!context) return
+  excluded.add(context)
+  tees.delete(context)
+}
+
 export const installSecondOutput = () => {
   if (!supported || installed) return
   installed = true
   originalConnect = AudioNode.prototype.connect
   AudioNode.prototype.connect = function connect(destination, ...rest) {
     const result = originalConnect.call(this, destination, ...rest)
-    if (destination instanceof AudioDestinationNode) {
+    if (destination instanceof AudioDestinationNode && !excluded.has(destination.context)) {
+      // Si annotano sempre (Strudel può avviare l'audio anche fuori dal pannello),
+      // ma si copiano solo mentre il pannello Strudel è aperto
       const tee = teeFor(destination.context)
       tee.sources.add(this)
-      if (deviceId && tee.stream) {
+      if (!active) {
+        // niente copia
+      } else if (deviceId && tee.stream) {
         try { originalConnect.call(this, tee.stream) } catch { /* ignora */ }
       } else if (deviceId) {
         route().catch(() => {})
@@ -87,6 +102,17 @@ export const installSecondOutput = () => {
 }
 
 export const getSecondOutput = () => deviceId
+
+// Accende la copia mentre il pannello Strudel è aperto, la spegne quando si chiude
+export const setSecondOutputActive = (on) => {
+  active = !!on
+  if (!active) {
+    disconnectTees()
+    audioEl?.pause()
+  } else {
+    route().catch(() => {}) // se il browser blocca l'audio, riparte al prossimo Play
+  }
+}
 
 // Sceglie la seconda uscita ('' = nessuna). Va chiamata da un gesto dell'utente
 // (clic), perché il browser lascia partire l'audio solo così.
