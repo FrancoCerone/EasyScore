@@ -10,9 +10,10 @@
     "sync-relay": "node sync-relay.mjs"
   },
   "dependencies": {
+    "@strudel/repl": "1.4.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0",
     "react-beautiful-dnd": "^13.1.1",
+    "react-dom": "^18.2.0",
     "zustand": "^4.4.7"
   },
   "devDependencies": {

@@ -95,6 +95,7 @@ export const exportToJSON = (scores) => {
         zoom: score.zoom || 100,
         base64: score.base64, // Include l'immagine in base64
         ...(score.pages ? { kind: score.kind, pages: score.pages, precount: score.precount || 0 } : {}),
+        ...(score.strudel ? { strudel: score.strudel } : {}),
         order: index
       }))
   }

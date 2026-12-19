@@ -116,6 +116,7 @@ const useStore = create(
           zoom: score.zoom || 100,
           ...(score.kind ? { kind: score.kind } : {}),
           ...(score.precount ? { precount: score.precount } : {}),
+          ...(score.strudel ? { strudel: score.strudel } : {}),
           // NON salvare base64, url, file nel LocalStorage
         })),
         selectedFolder: state.selectedFolder,

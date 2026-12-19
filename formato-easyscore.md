@@ -60,6 +60,33 @@ Un rigo più stretto di `0.02` o più basso di `0.015` va scartato. Il rettangol
 
 Un appunto usa le stesse frazioni `x`, `y`, `w`, `h`. Vale lo stesso scarto sotto `0.02` × `0.015` e lo stesso taglio dentro la pagina. Si disegna sopra l’immagine, con il testo dentro il rettangolo, e non intercetta i click: se copre un rigo, il tocco arriva comunque al rigo. L’evidenziazione del beat resta sopra l’appunto.
 
+## Codice Strudel (facoltativo)
+
+Uno spartito può portare con sé il codice [Strudel](https://strudel.cc) che lo suona. In quel caso EasyScore mostra l'editor Strudel sotto lo spartito al posto del metronomo, e l'evidenziazione segue Strudel invece del metronomo.
+
+```json
+{
+  "kind": "tab-sala",
+  "precount": 4,
+  "strudel": { "code": "setcpm(164/4)\n...", "beatsPerCycle": 4 }
+}
+```
+
+| Campo | Significato |
+| --- | --- |
+| `strudel` | Facoltativo. Oggetto `{ code, beatsPerCycle }`, oppure solo la stringa del codice. Se manca o il codice è vuoto, lo spartito usa il metronomo. |
+| `code` | Codice Strudel, al massimo 200.000 caratteri. È lui a fissare il tempo (per esempio `setcpm(164/4)`): `bpm` resta solo come etichetta. |
+| `beatsPerCycle` | Beat in un ciclo Strudel. Facoltativo, intero da 1 a 32; se manca vale 4 (un ciclo = una battuta in 4/4). |
+
+Il beat si ricava dalla posizione di Strudel in cicli:
+
+```text
+beatSuonati = floor(ciclo * beatsPerCycle)
+beat        = beatSuonati + 1 - precount
+```
+
+Con `precount` maggiore di 0 i primi `precount` beat del codice sono il conteggio iniziale: il codice deve quindi iniziare con quel conteggio (per esempio una battuta di charleston). Quando `beat` supera l'ultimo beat dello spartito, EasyScore ferma Strudel e torna all'inizio. Toccando un rigo, Strudel riparte dal beat toccato.
+
 ## Numerazione dei beat
 
 I beat sono globali e partono da **1**.

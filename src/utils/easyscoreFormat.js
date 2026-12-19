@@ -141,13 +141,34 @@ export const readTabSalaPrecount = (data) => {
   return precount === null || precount <= 0 ? 0 : clamp(Math.round(precount), 0, MAX_PRECOUNT)
 }
 
+const MAX_STRUDEL_CODE = 200000
+const DEFAULT_BEATS_PER_CYCLE = 4
+const MAX_BEATS_PER_CYCLE = 32
+
+/**
+ * Codice Strudel facoltativo (campo "strudel"): una stringa con il codice oppure
+ * { code, beatsPerCycle }. Se manca o è vuoto: null, e lo spartito usa il metronomo.
+ */
+export const readTabSalaStrudel = (data) => {
+  const raw = data?.strudel
+  const code = typeof raw === 'string' ? raw : typeof raw?.code === 'string' ? raw.code : ''
+  if (!code.trim() || code.length > MAX_STRUDEL_CODE) return null
+  const bpcRaw = toNumber(raw?.beatsPerCycle)
+  const beatsPerCycle = bpcRaw === null || bpcRaw <= 0
+    ? DEFAULT_BEATS_PER_CYCLE
+    : clamp(Math.round(bpcRaw), 1, MAX_BEATS_PER_CYCLE)
+  return { code, beatsPerCycle }
+}
+
 const stripEasyScoreExtension = (fileName) =>
   fileName.replace(/\.easyscore\.json$/i, '').replace(/\.json$/i, '')
 
 /** Crea uno spartito della scaletta a partire da un documento tab-sala. */
 export const createTabSalaScore = (data, fileName, id) => {
   const pages = parseTabSala(data)
+  const strudel = readTabSalaStrudel(data)
   return {
+    ...(strudel ? { strudel } : {}),
     id,
     name: stripEasyScoreExtension(fileName),
     kind: TAB_SALA_KIND,

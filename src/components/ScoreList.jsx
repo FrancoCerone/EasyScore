@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd'
 import useStore from '../store/useStore'
 import { exportToJSON, importFromJSON } from '../utils/fileUtils'
-import { TAB_SALA_KIND, createTabSalaScore, isTabSalaDocument, readTabSalaPrecount } from '../utils/easyscoreFormat'
+import { TAB_SALA_KIND, createTabSalaScore, isTabSalaDocument, readTabSalaPrecount, readTabSalaStrudel } from '../utils/easyscoreFormat'
 import './ScoreList.css'
 
 // StrictModeDroppable wrapper per React 18
@@ -136,6 +136,7 @@ const ScoreList = () => {
                   precount: readTabSalaPrecount(importedScore)
                 }
               : {}),
+            ...(readTabSalaStrudel(importedScore) ? { strudel: readTabSalaStrudel(importedScore) } : {}),
             order: importedScore.order !== undefined ? importedScore.order : index
           }
         })
@@ -317,6 +318,7 @@ const ScoreList = () => {
                                 {score.pages.reduce((n, p) => n + (p.notes?.length || 0), 0) > 0 &&
                                   ` · ${score.pages.reduce((n, p) => n + (p.notes?.length || 0), 0)} appunti`}
                                 {score.precount > 0 && ` · precount ${score.precount}`}
+                                {score.strudel && ' · Strudel'}
                               </span>
                             )}
                           </div>

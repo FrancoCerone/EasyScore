@@ -3,6 +3,7 @@ import useStore from '../store/useStore'
 import { buildBeatMap, firstBeatOfLine, locateBeat } from '../utils/easyscoreFormat'
 import GlassesLink from './GlassesLink'
 import Metronome from './Metronome'
+import StrudelPanel from './StrudelPanel'
 import './PerformanceMode.css'
 
 const PerformanceMode = () => {
@@ -15,9 +16,10 @@ const PerformanceMode = () => {
     updateScore
   } = useStore()
 
-  const [isPlaying, setIsPlaying] = useState(true)
-  const [isPortraitMode, setIsPortraitMode] = useState(false)
   const currentScore = scores[currentScoreIndex]
+  // Con Strudel si parte fermi: l'audio va avviato dal Play
+  const [isPlaying, setIsPlaying] = useState(!currentScore?.strudel)
+  const [isPortraitMode, setIsPortraitMode] = useState(false)
   const [currentBPM, setCurrentBPM] = useState(currentScore?.bpm || 120)
   const [currentZoom, setCurrentZoom] = useState(currentScore?.zoom || 100)
   const [isDragging, setIsDragging] = useState(false)
@@ -38,6 +40,12 @@ const PerformanceMode = () => {
   const tabSalaRef = useRef(null)
   const pageRefs = useRef([])
 
+  // Spartiti con codice Strudel: Strudel suona e fa da clock al posto del metronomo
+  const strudel = isTabSala ? currentScore.strudel || null : null
+  const [strudelStart, setStrudelStart] = useState(0) // ciclo da cui ripartire al Play
+  const [strudelSeek, setStrudelSeek] = useState(0)   // cambia per riposizionare mentre suona
+  const lastCycleRef = useRef(0)
+
   // Precount: dopo Play si contano N click prima che l'evidenziazione avanzi.
   // Si usano ref perché il metronomo (componente figlio) può suonare il primo click
   // prima che gli effetti di questo componente vengano eseguiti.
@@ -46,7 +54,7 @@ const PerformanceMode = () => {
   const holdBeatRef = useRef(false) // il primo beat dopo il conteggio resta quello toccato
   const [countIn, setCountIn] = useState(null) // numero del conteggio mostrato a schermo
   const [phase, setPhase] = useState(() => {
-    if (!isTabSala) return 'idle'
+    if (!isTabSala || strudel) return 'idle'
     return (currentScore.precount || 0) > 0 ? 'count-in' : 'running'
   })
 
@@ -81,10 +89,57 @@ const PerformanceMode = () => {
     lastScoreIdRef.current = currentScore?.id
     setBeat(0)
     holdBeatRef.current = false
-    startCountIn(isTabSala ? currentScore.precount : 0)
-    setPhase(!isTabSala ? 'idle' : (currentScore.precount || 0) > 0 ? 'count-in' : 'running')
+    setStrudelStart(0)
+    lastCycleRef.current = 0
+    if (strudel) {
+      // Lo spartito con Strudel aspetta il Play
+      startCountIn(0)
+      setIsPlaying(false)
+      setPhase('idle')
+    } else {
+      startCountIn(isTabSala ? currentScore.precount : 0)
+      setPhase(!isTabSala ? 'idle' : (currentScore.precount || 0) > 0 ? 'count-in' : 'running')
+    }
     if (scoreViewerRef.current) scoreViewerRef.current.scrollTop = 0
   }, [currentScore?.id])
+
+  // Posizione di Strudel (in cicli) → conteggio iniziale e beat dello spartito
+  const handleStrudelCycle = useCallback((cycle) => {
+    if (!strudel || !beatMap) return
+    lastCycleRef.current = cycle
+    const precount = currentScore.precount || 0
+    const elapsed = Math.floor(cycle * strudel.beatsPerCycle + 1e-6) // beat già suonati
+    const songBeat = elapsed + 1 - precount
+    if (songBeat <= 0) {
+      setCountIn(elapsed + 1)
+      setPhase('count-in')
+      return
+    }
+    if (songBeat > beatMap.totalBeats) {
+      // Fine del brano: ci si ferma e si torna all'inizio
+      setIsPlaying(false)
+      setBeat(0)
+      setStrudelStart(0)
+      lastCycleRef.current = 0
+      setCountIn(null)
+      setPhase('idle')
+      scoreViewerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    setCountIn(null)
+    setPhase('running')
+    setBeat(songBeat)
+  }, [strudel, beatMap, currentScore?.precount])
+
+  // Avvio o stop dall'editor Strudel (Ctrl+Invio / Ctrl+.)
+  const handleStrudelStarted = useCallback((started) => {
+    setIsPlaying(started)
+    if (!started) {
+      setStrudelStart(lastCycleRef.current)
+      setCountIn(null)
+      setPhase(prev => (prev === 'idle' ? 'idle' : 'paused'))
+    }
+  }, [])
 
   // Tiene visibile il rigo attivo (calcolo sul layout, funziona anche in modalità portrait ruotata)
   useEffect(() => {
@@ -113,6 +168,14 @@ const PerformanceMode = () => {
     const width = e.currentTarget.offsetWidth || 1
     const index = Math.min(line.beats - 1, Math.max(0, Math.floor((e.nativeEvent.offsetX / width) * line.beats)))
     setBeat(firstBeat + index)
+    if (strudel) {
+      // Strudel riparte proprio da questo beat (il conteggio iniziale sta prima del brano)
+      const cycle = (firstBeat + index - 1 + (currentScore.precount || 0)) / strudel.beatsPerCycle
+      lastCycleRef.current = cycle
+      setStrudelStart(cycle)
+      setStrudelSeek(n => n + 1)
+      return
+    }
     // Da fermo: al prossimo Play (dopo il precount) si parte proprio da questo beat
     holdBeatRef.current = !isPlaying
   }
@@ -305,6 +368,16 @@ const PerformanceMode = () => {
 
   const handlePlayPause = () => {
     const nextPlaying = !isPlaying
+    if (strudel) {
+      if (!nextPlaying) {
+        // Pausa: al prossimo Play si riprende da qui
+        setStrudelStart(lastCycleRef.current)
+        setCountIn(null)
+        setPhase(beat > 0 ? 'paused' : 'idle')
+      }
+      setIsPlaying(nextPlaying)
+      return
+    }
     // Prima che il metronomo riparta, così il primo click è già un click di conteggio
     startCountIn(nextPlaying && isTabSala ? currentScore.precount : 0)
     if (!nextPlaying) setPhase(beat > 0 ? 'paused' : 'idle')
@@ -334,6 +407,8 @@ const PerformanceMode = () => {
   // Keyboard navigation
   useEffect(() => {
     const handleKeyPress = (e) => {
+      // Mentre si scrive nell'editor Strudel i tasti restano all'editor
+      if (e.target?.closest?.('.cm-editor')) return
       if (e.key === 'ArrowLeft') {
         handlePrevious()
       } else if (e.key === 'ArrowRight') {
@@ -362,7 +437,7 @@ const PerformanceMode = () => {
   }
 
   return (
-    <div className={`performance-mode ${isPortraitMode ? 'portrait-mode' : ''}`}>
+    <div className={`performance-mode ${isPortraitMode ? 'portrait-mode' : ''} ${strudel ? 'with-strudel' : ''}`}>
       <div className="performance-header">
         <div className="score-counter">
           {currentScoreIndex + 1} / {scores.length}
@@ -531,13 +606,26 @@ const PerformanceMode = () => {
         </button>
       </div>
 
-      <Metronome
-        bpm={currentBPM}
-        isPlaying={isPlaying}
-        onBPMChange={handleBPMChange}
-        onPlayPause={handlePlayPause}
-        onBeat={isTabSala ? handleBeat : undefined}
-      />
+      {strudel ? (
+        <StrudelPanel
+          key={currentScore.id}
+          code={strudel.code}
+          isPlaying={isPlaying}
+          startCycle={strudelStart}
+          seek={strudelSeek}
+          onCycle={handleStrudelCycle}
+          onStartedChange={handleStrudelStarted}
+          onPlayPause={handlePlayPause}
+        />
+      ) : (
+        <Metronome
+          bpm={currentBPM}
+          isPlaying={isPlaying}
+          onBPMChange={handleBPMChange}
+          onPlayPause={handlePlayPause}
+          onBeat={isTabSala ? handleBeat : undefined}
+        />
+      )}
     </div>
   )
 }
