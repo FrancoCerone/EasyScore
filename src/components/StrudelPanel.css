@@ -116,11 +116,11 @@
   color: inherit;
 }
 
-/* Spartito più corto: lascia spazio al pannello */
+/* Spartito più corto: lascia spazio al pannello e ai tasti di navigazione */
 .performance-mode.with-strudel .score-viewer {
-  padding-bottom: calc(var(--strudel-panel-height, 36vh) + 16px);
+  padding-bottom: calc(var(--bottom-panel-height, var(--strudel-panel-height, 36vh)) + 110px);
 }
 
 .performance-mode.with-strudel .navigation-controls {
-  bottom: calc(var(--strudel-panel-height, 36vh) + 8px);
+  bottom: calc(var(--bottom-panel-height, var(--strudel-panel-height, 36vh)) + 8px);
 }

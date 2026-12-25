@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { buildBeatMap, firstBeatOfLine, locateBeat, scoreHasStageMedia } from '../utils/easyscoreFormat'
 import { closeScoreVideoWindow, loadScoreVideo, openScoreVideoWindow, scoreVideoWindowOpen, syncScoreVideo } from '../utils/scoreVideoWindow'
@@ -52,6 +52,7 @@ const PerformanceMode = () => {
   const [touchStartDistance, setTouchStartDistance] = useState(null)
   const [touchStartZoom, setTouchStartZoom] = useState(null)
   const scoreViewerRef = React.useRef(null)
+  const performanceRef = useRef(null)
 
   // Spartiti EasyScore: evidenziazione del rigo a ogni click del metronomo
   const isTabSala = Array.isArray(currentScore?.pages)
@@ -106,25 +107,24 @@ const PerformanceMode = () => {
     setBeat(prev => prev + 1)
   }, [])
 
-  // Nuovo spartito: si riparte dal primo beat, con il suo precount.
+  // Nuovo spartito: si riparte fermi dal primo beat. Play, conteggio e metronomo
+  // partono solo quando si preme Play. Lo stop avviene durante il render, così il
+  // metronomo del brano nuovo non riceve mai isPlaying=true dal brano precedente.
   // Al primo mount non si azzera: il metronomo (figlio) ha già suonato il primo click.
-  const lastScoreIdRef = useRef(currentScore?.id)
-  useEffect(() => {
-    if (lastScoreIdRef.current === currentScore?.id) return
-    lastScoreIdRef.current = currentScore?.id
+  const [playbackScoreId, setPlaybackScoreId] = useState(currentScore?.id)
+  if (currentScore?.id !== playbackScoreId) {
+    setPlaybackScoreId(currentScore?.id)
     setBeat(0)
     holdBeatRef.current = false
     setStrudelStart(0)
     lastCycleRef.current = 0
-    if (strudel) {
-      // Lo spartito con Strudel aspetta il Play
-      startCountIn(0)
-      setIsPlaying(false)
-      setPhase('idle')
-    } else {
-      startCountIn(isTabSala ? currentScore.precount : 0)
-      setPhase(!isTabSala ? 'idle' : (currentScore.precount || 0) > 0 ? 'count-in' : 'running')
-    }
+    precountLeftRef.current = 0
+    precountStepRef.current = 0
+    setCountIn(null)
+    setIsPlaying(false)
+    setPhase('idle')
+  }
+  useEffect(() => {
     if (scoreViewerRef.current) scoreViewerRef.current.scrollTop = 0
   }, [currentScore?.id])
 
@@ -377,14 +377,24 @@ const PerformanceMode = () => {
     }
   }
 
+  const stopPlayback = () => {
+    startCountIn(0)
+    setCountIn(null)
+    setIsPlaying(false)
+    setPhase('idle')
+    setBeat(0)
+  }
+
   const handlePrevious = () => {
     if (currentScoreIndex > 0) {
+      stopPlayback()
       previousScore()
     }
   }
 
   const handleNext = () => {
     if (currentScoreIndex < scores.length - 1) {
+      stopPlayback()
       nextScore()
     }
   }
@@ -435,6 +445,28 @@ const PerformanceMode = () => {
       document.body.classList.remove('portrait-mode-active')
     }
   }, [])
+
+  // I tasti Precedente/Successivo restano sopra il metronomo o il pannello Strudel,
+  // anche quando la finestra è stretta e il pannello in basso diventa più alto.
+  useLayoutEffect(() => {
+    const root = performanceRef.current
+    if (!root) return
+    const panel = root.querySelector('.metronome-container, .strudel-panel')
+    if (!panel) return
+
+    const applyHeight = () => {
+      root.style.setProperty('--bottom-panel-height', `${panel.offsetHeight}px`)
+    }
+
+    applyHeight()
+    const observer = new ResizeObserver(applyHeight)
+    observer.observe(panel)
+    window.addEventListener('resize', applyHeight)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', applyHeight)
+    }
+  }, [currentScore?.id, strudel, isPortraitMode])
 
   // Video in un'altra finestra: fermo in precount/pausa, in play segue beat e marker.
   // Al cambio spartito si ricarica il video di quello nuovo, se la finestra è già aperta.
@@ -492,7 +524,10 @@ const PerformanceMode = () => {
   }
 
   return (
-    <div className={`performance-mode ${isPortraitMode ? 'portrait-mode' : ''} ${strudel ? 'with-strudel' : ''}`}>
+    <div
+      ref={performanceRef}
+      className={`performance-mode ${isPortraitMode ? 'portrait-mode' : ''} ${strudel ? 'with-strudel' : ''}`}
+    >
       <div className="performance-header">
         <div className="score-counter">
           {currentScoreIndex + 1} / {scores.length}

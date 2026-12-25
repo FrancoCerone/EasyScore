@@ -112,7 +112,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 120px 0 200px;
+  padding: 120px 0 calc(var(--bottom-panel-height, 200px) + 110px);
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   cursor: grab;
@@ -188,7 +188,7 @@
 
 .navigation-controls {
   position: absolute;
-  bottom: 120px;
+  bottom: calc(var(--bottom-panel-height, 120px) + 8px);
   left: 0;
   right: 0;
   display: flex;
@@ -259,7 +259,7 @@
   }
 
   .score-viewer {
-    padding: 110px 0 180px;
+    padding: 110px 0 calc(var(--bottom-panel-height, 180px) + 100px);
   }
 
   .zoom-controls {
@@ -281,7 +281,6 @@
   }
 
   .navigation-controls {
-    bottom: 100px;
     padding: 0.75rem;
   }
 
@@ -297,7 +296,7 @@
   }
 
   .score-viewer {
-    padding: 100px 0 140px;
+    padding: 100px 0 calc(var(--bottom-panel-height, 140px) + 90px);
   }
 
   .zoom-controls {
@@ -307,7 +306,6 @@
   }
 
   .navigation-controls {
-    bottom: 100px;
     flex-direction: row;
     gap: 2rem;
   }

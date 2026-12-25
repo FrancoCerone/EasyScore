@@ -9,6 +9,7 @@ import {
   requestDriveAccess
 } from '../utils/googleDrive'
 import DriveBrowser from './DriveBrowser'
+import { getScoreVideoMuted, setScoreVideoMuted } from '../utils/scoreVideoWindow'
 import './FolderSelector.css'
 
 const ACCEPTED_FILES = 'image/jpeg,image/jpg,image/png,image/webp,.json,application/json'
@@ -25,6 +26,13 @@ const FolderSelector = () => {
   const [driveBusy, setDriveBusy] = useState(false)
   const [driveReady, setDriveReady] = useState(!isGoogleDriveConfigured())
   const [driveToken, setDriveToken] = useState(null)
+  const [videoMuted, setVideoMuted] = useState(() => getScoreVideoMuted())
+
+  const toggleVideoMuted = () => {
+    const next = !videoMuted
+    setScoreVideoMuted(next)
+    setVideoMuted(next)
+  }
 
   useEffect(() => {
     if (!isGoogleDriveConfigured()) return undefined
@@ -194,6 +202,15 @@ const FolderSelector = () => {
               disabled={driveBusy || (isGoogleDriveConfigured() && !driveReady)}
             >
               {driveBusy ? 'Download da Drive…' : 'Drive'}
+            </button>
+            <button
+              type="button"
+              className={`folder-label folder-label-secondary ${videoMuted ? 'folder-label-muted' : ''}`}
+              onClick={toggleVideoMuted}
+              aria-pressed={videoMuted}
+              title={videoMuted ? 'Riaccendi l\'audio del video' : 'Spegni l\'audio del video'}
+            >
+              {videoMuted ? '🔇 Audio video spento' : '🔊 Audio video acceso'}
             </button>
           </div>
           <p className="folder-hint">Immagini (JPG, PNG, WebP) o spartiti EasyScore (.json), dal computer o da Google Drive</p>

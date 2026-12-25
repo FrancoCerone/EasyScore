@@ -20,6 +20,11 @@
     let objectUrl = '';
     let idleUrl = '';
     let hasIdle = false;
+    let muted = false;
+
+    const applyMute = () => {
+      video.muted = muted;
+    };
 
     const showIdle = () => {
       if (!hasIdle) {
@@ -36,6 +41,32 @@
       idle.hidden = true;
       video.hidden = false;
     };
+
+    let projecting = false;
+
+    const goFullscreen = () => {
+      const root = document.documentElement;
+      if (document.fullscreenElement || !root.requestFullscreen) return;
+      const full = root.requestFullscreen();
+      if (full && full.catch) full.catch(() => {});
+    };
+
+    const enterProjection = (box) => {
+      projecting = true;
+      video.controls = false;
+      document.documentElement.style.cursor = 'none';
+      if (box && Number.isFinite(box.left) && Number.isFinite(box.top)) {
+        try {
+          window.moveTo(box.left, box.top);
+          window.resizeTo(box.width, box.height);
+        } catch (err) {}
+      }
+      goFullscreen();
+    };
+
+    document.addEventListener('click', () => {
+      if (projecting) goFullscreen();
+    });
 
     const applySync = (seconds, playing) => {
       const hasSeconds = seconds != null && Number.isFinite(Number(seconds));
@@ -63,6 +94,7 @@
           objectUrl = URL.createObjectURL(msg.blob);
           video.src = objectUrl;
           video.currentTime = 0;
+          applyMute();
           document.title = msg.name || 'Video EasyScore';
         } else {
           video.removeAttribute('src');
@@ -87,6 +119,11 @@
         }
       }
       if (msg.type === 'sync') applySync(msg.seconds, msg.playing);
+      if (msg.type === 'mute') {
+        muted = Boolean(msg.muted);
+        applyMute();
+      }
+      if (msg.type === 'project') enterProjection(msg);
       if (msg.type === 'close') {
         window.close();
         document.body.innerHTML = '';

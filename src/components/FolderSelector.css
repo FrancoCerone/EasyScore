@@ -114,6 +114,18 @@ button.folder-label:disabled {
   color: white;
 }
 
+.folder-label-muted {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+.folder-label-muted:hover {
+  background-color: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
+}
+
 .folder-hint {
   margin-top: 0.75rem;
   font-size: 0.85rem;
