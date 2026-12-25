@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video EasyScore</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; }
+    video, img { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    img[hidden], video[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <video id="score-video" playsinline controls></video>
+  <img id="idle-image" alt="" hidden />
+  <script>
+    const channel = new BroadcastChannel('easyscore-video');
+    const video = document.getElementById('score-video');
+    const idle = document.getElementById('idle-image');
+    let objectUrl = '';
+    let idleUrl = '';
+    let hasIdle = false;
+
+    const showIdle = () => {
+      if (!hasIdle) {
+        idle.hidden = true;
+        video.hidden = false;
+        return;
+      }
+      video.pause();
+      video.hidden = true;
+      idle.hidden = false;
+    };
+
+    const showVideo = () => {
+      idle.hidden = true;
+      video.hidden = false;
+    };
+
+    const applySync = (seconds, playing) => {
+      const hasSeconds = seconds != null && Number.isFinite(Number(seconds));
+      const target = Math.max(0, Number(seconds) || 0);
+      const drift = Math.abs((video.currentTime || 0) - target);
+      if (!playing) {
+        video.pause();
+        if (hasSeconds && drift > 0.04) video.currentTime = target;
+        showIdle();
+        return;
+      }
+      showVideo();
+      if (!video.getAttribute('src')) return;
+      if (hasSeconds && (video.paused || drift > 0.18)) video.currentTime = target;
+      const playPromise = video.play();
+      if (playPromise && playPromise.catch) playPromise.catch(() => {});
+    };
+
+    channel.onmessage = (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'load') {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = '';
+        if (msg.blob) {
+          objectUrl = URL.createObjectURL(msg.blob);
+          video.src = objectUrl;
+          video.currentTime = 0;
+          document.title = msg.name || 'Video EasyScore';
+        } else {
+          video.removeAttribute('src');
+          video.load();
+          document.title = msg.idleName || 'EasyScore';
+        }
+        if (idleUrl) URL.revokeObjectURL(idleUrl);
+        idleUrl = '';
+        hasIdle = Boolean(msg.idleBlob);
+        if (hasIdle) {
+          idleUrl = URL.createObjectURL(msg.idleBlob);
+          idle.src = idleUrl;
+          idle.alt = msg.idleName || 'Immagine a riposo';
+          showIdle();
+        } else {
+          idle.removeAttribute('src');
+          showVideo();
+          if (msg.blob) {
+            const unlock = video.play();
+            if (unlock && unlock.catch) unlock.catch(() => {});
+          }
+        }
+      }
+      if (msg.type === 'sync') applySync(msg.seconds, msg.playing);
+      if (msg.type === 'close') {
+        window.close();
+        document.body.innerHTML = '';
+      }
+    };
+
+    window.addEventListener('pagehide', () => {
+      channel.postMessage({ type: 'closed' });
+    });
+
+    channel.postMessage({ type: 'ready' });
+  </script>
+</body>
+</html>

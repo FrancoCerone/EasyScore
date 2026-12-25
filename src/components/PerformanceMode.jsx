@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useStore from '../store/useStore'
-import { buildBeatMap, firstBeatOfLine, locateBeat } from '../utils/easyscoreFormat'
+import { buildBeatMap, firstBeatOfLine, locateBeat, scoreHasStageMedia } from '../utils/easyscoreFormat'
+import { closeScoreVideoWindow, loadScoreVideo, openScoreVideoWindow, scoreVideoWindowOpen, syncScoreVideo } from '../utils/scoreVideoWindow'
 import GlassesLink from './GlassesLink'
 import Metronome from './Metronome'
 import StrudelPanel from './StrudelPanel'
@@ -68,6 +69,7 @@ const PerformanceMode = () => {
   const [strudelStart, setStrudelStart] = useState(0) // ciclo da cui ripartire al Play
   const [strudelSeek, setStrudelSeek] = useState(0)   // cambia per riposizionare mentre suona
   const lastCycleRef = useRef(0)
+  const loadedVideoScoreIdRef = useRef(null)
 
   // Precount: dopo Play si contano N click prima che l'evidenziazione avanzi.
   // Si usano ref perché il metronomo (componente figlio) può suonare il primo click
@@ -388,11 +390,16 @@ const PerformanceMode = () => {
   }
 
   const handleExit = () => {
+    closeScoreVideoWindow()
     setIsPerformanceMode(false)
   }
 
   const handlePlayPause = () => {
     const nextPlaying = !isPlaying
+    if (nextPlaying && scoreHasStageMedia(currentScore)) {
+      openScoreVideoWindow(currentScore)
+      loadedVideoScoreIdRef.current = currentScore.id
+    }
     if (strudel) {
       if (!nextPlaying) {
         // Pausa: al prossimo Play conteggio e poi si riprende dall'inizio di questa battuta
@@ -428,6 +435,29 @@ const PerformanceMode = () => {
       document.body.classList.remove('portrait-mode-active')
     }
   }, [])
+
+  // Video in un'altra finestra: fermo in precount/pausa, in play segue beat e marker.
+  // Al cambio spartito si ricarica il video di quello nuovo, se la finestra è già aperta.
+  useEffect(() => {
+    if (!currentScore) return undefined
+    if (!scoreHasStageMedia(currentScore)) {
+      closeScoreVideoWindow()
+      loadedVideoScoreIdRef.current = null
+      return undefined
+    }
+    if (loadedVideoScoreIdRef.current !== currentScore.id) {
+      if (scoreVideoWindowOpen()) loadScoreVideo(currentScore)
+      loadedVideoScoreIdRef.current = currentScore.id
+    }
+    const videoPlaying = isPlaying && (!isTabSala || phase === 'running')
+    syncScoreVideo({
+      score: currentScore,
+      beat: beat || 1,
+      playing: videoPlaying,
+      bpm: currentBPM
+    })
+    return undefined
+  }, [currentScore, beat, isPlaying, phase, currentBPM, isTabSala])
 
   // Keyboard navigation
   useEffect(() => {
@@ -651,6 +681,7 @@ const PerformanceMode = () => {
       ) : (
         <Metronome
           bpm={currentBPM}
+          perBar={currentScore.perBar || 4}
           isPlaying={isPlaying}
           onBPMChange={handleBPMChange}
           onPlayPause={handlePlayPause}

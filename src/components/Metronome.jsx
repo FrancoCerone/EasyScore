@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import MetronomeClass from '../utils/metronome'
 import './Metronome.css'
 
-const Metronome = ({ bpm, isPlaying, onBPMChange, onPlayPause, onBeat }) => {
+const Metronome = ({ bpm, isPlaying, onBPMChange, onPlayPause, onBeat, perBar = 4 }) => {
   const [currentBPM, setCurrentBPM] = useState(bpm)
   const [tick, setTick] = useState(0)
   const [soundType, setSoundType] = useState('classic')
@@ -51,6 +51,12 @@ const Metronome = ({ bpm, isPlaying, onBPMChange, onPlayPause, onBeat }) => {
       metronomeRef.current.setSoundType(soundType)
     }
   }, [soundType])
+
+  useEffect(() => {
+    if (metronomeRef.current) {
+      metronomeRef.current.setPerBar(perBar)
+    }
+  }, [perBar])
 
   const handleBPMChange = (newBPM) => {
     const bpmValue = parseInt(newBPM) || 60
@@ -123,7 +129,7 @@ const Metronome = ({ bpm, isPlaying, onBPMChange, onPlayPause, onBeat }) => {
         />
         <div className="metronome-visualizer">
           <div
-            className={`metronome-beat ${isPlaying && tick % 4 === 0 ? 'active' : ''}`}
+            className={`metronome-beat ${isPlaying && tick % Math.max(1, perBar) === 0 ? 'active' : ''}`}
           />
         </div>
       </div>

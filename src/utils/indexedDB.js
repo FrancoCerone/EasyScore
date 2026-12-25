@@ -84,7 +84,20 @@ export const saveAllScoreImages = async (scores) => {
         id: score.id,
         base64: score.base64,
         // Spartiti EasyScore: pagine e righi
-        ...(score.pages ? { pages: score.pages } : {})
+        ...(score.pages ? { pages: score.pages } : {}),
+        ...(score.videoBlob ? {
+          videoBlob: score.videoBlob,
+          videoName: score.videoName || 'video.mp4',
+          videoType: score.videoType || score.videoBlob.type || 'video/mp4'
+        } : {}),
+        ...(score.idleImageBlob ? {
+          idleImageBlob: score.idleImageBlob,
+          idleImageName: score.idleImageName || 'immagine',
+          idleImageType: score.idleImageType || score.idleImageBlob.type || 'image/png'
+        } : {}),
+        ...(score.videoStart != null ? { videoStart: score.videoStart } : {}),
+        ...(Array.isArray(score.syncMarks) ? { syncMarks: score.syncMarks } : {}),
+        ...(score.perBar ? { perBar: score.perBar } : {})
       }))
     
     await Promise.all(promises)
@@ -110,7 +123,22 @@ export const loadAllScoreImages = async (scores) => {
               ...score,
               base64: result.base64,
               url: result.base64,
-              ...(result.pages ? { pages: result.pages } : {})
+              ...(result.pages ? { pages: result.pages } : {}),
+              ...(result.videoBlob ? {
+                videoBlob: result.videoBlob,
+                videoName: result.videoName || 'video.mp4',
+                videoType: result.videoType || result.videoBlob.type || 'video/mp4',
+                videoUrl: URL.createObjectURL(result.videoBlob)
+              } : {}),
+              ...(result.idleImageBlob ? {
+                idleImageBlob: result.idleImageBlob,
+                idleImageName: result.idleImageName || 'immagine',
+                idleImageType: result.idleImageType || result.idleImageBlob.type || 'image/png',
+                idleImageUrl: URL.createObjectURL(result.idleImageBlob)
+              } : {}),
+              ...(result.videoStart != null ? { videoStart: result.videoStart } : {}),
+              ...(Array.isArray(result.syncMarks) ? { syncMarks: result.syncMarks } : {}),
+              ...(result.perBar ? { perBar: result.perBar } : {})
             })
           } else {
             resolve(score)

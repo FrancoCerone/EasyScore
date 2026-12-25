@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react'
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd'
 import useStore from '../store/useStore'
 import { exportToJSON, importFromJSON } from '../utils/fileUtils'
-import { TAB_SALA_KIND, createTabSalaScore, isTabSalaDocument, readTabSalaPrecount, readTabSalaStrudel } from '../utils/easyscoreFormat'
+import { TAB_SALA_KIND, createTabSalaScore, isTabSalaDocument, readTabSalaPrecount, readTabSalaStrudel, scoreHasIdleImage, scoreHasStageMedia, scoreHasVideo } from '../utils/easyscoreFormat'
+import { openScoreVideoWindow } from '../utils/scoreVideoWindow'
 import './ScoreList.css'
 
 // StrictModeDroppable wrapper per React 18
@@ -57,6 +58,12 @@ const ScoreList = () => {
       return
     }
     setCurrentScoreIndex(0)
+    if (scoreHasStageMedia(scores[0])) {
+      const opened = openScoreVideoWindow(scores[0])
+      if (!opened) {
+        alert('Il browser ha bloccato la finestra del video. Consenti i popup per questo sito e premi di nuovo Play.')
+      }
+    }
     setIsPerformanceMode(true)
   }
 
@@ -319,6 +326,9 @@ const ScoreList = () => {
                                   ` · ${score.pages.reduce((n, p) => n + (p.notes?.length || 0), 0)} appunti`}
                                 {score.precount > 0 && ` · precount ${score.precount}`}
                                 {score.strudel && ' · Strudel'}
+                                {scoreHasVideo(score) && ' · video'}
+                                {scoreHasIdleImage(score) && ' · immagine'}
+                                {score.syncMarks?.length ? ` · ${score.syncMarks.length} marker` : ''}
                               </span>
                             )}
                           </div>

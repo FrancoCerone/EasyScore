@@ -2,7 +2,7 @@
 
 File esportato da EasyScore Configurator (pulsante **Esporta**). Estensione tipica: `nome.easyscore.json`.
 
-EasyScore lo usa per disegnare lo spartito, per evidenziare il beat corrente e per mostrare gli appunti di testo. Il file contiene le pagine, i righi, quanti beat evidenziare insieme, i riquadri di testo e, facoltativi, il BPM e il conteggio iniziale. Non contiene video.
+EasyScore lo usa per disegnare lo spartito, per evidenziare il beat corrente e per mostrare gli appunti di testo. Il file contiene le pagine, i righi, quanti beat evidenziare insieme, i riquadri di testo e, facoltativi, il BPM e il conteggio iniziale. Può contenere anche `info` (inizio video e marker Sync), il video MP4 e un’immagine a riposo: alla pressione di Play EasyScore apre una finestra, mostra il video mentre lo spartito va e l’immagine quando è fermo.
 
 ## Come riconoscerlo
 
@@ -42,6 +42,12 @@ Il documento è JSON UTF-8. Va accettato solo se:
 | --- | --- |
 | `bpm` | Facoltativo. Velocità del metronomo in battiti al minuto. EasyScore lo arrotonda all'intero e lo limita fra 30 e 300; se manca, non è un numero o è ≤ 0 usa 120. |
 | `precount` | Facoltativo. Click del metronomo da contare dopo Play prima che parta l'evidenziazione (beat 1). Intero da 0 a 32; se manca o non è valido vale 0. |
+| `perBar` | Facoltativo. Pulsazioni per battuta. Intero da 1 a 12; se manca vale 4. |
+| `info` | Facoltativo. Stessi campi di tempo e sync, usati se mancano in cima al file: `bpm`, `perBar`, `precount`, `videoStart`, `syncMarks`. |
+| `videoStart` | Facoltativo. Secondo del video in cui cade il beat 1. Anche in `info.videoStart`. |
+| `syncMarks` | Facoltativo. Marker Sync: `{ beat, offset }`. `beat` è il beat globale da 1, `offset` è lo scarto in secondi da quel beat in poi, fra -5 e 5. Anche in `info.syncMarks`. |
+| `video` | Facoltativo. `{ name, type, data }`: MP4 in Base64, senza prefisso `data:`. Se c’è, Play apre il video in un’altra finestra. |
+| `idleImage` | Facoltativo. `{ name, type, data }`: immagine in Base64, senza prefisso `data:`. Si vede nella finestra video quando lo spartito non sta andando. |
 | `pages` | Ordine delle pagine, dalla prima all’ultima. I beat proseguono da una pagina alla successiva. |
 | `name` | Nome file originale. Solo etichetta. |
 | `type` | MIME dell’immagine, per esempio `image/png` o `image/jpeg`. Se manca o non inizia con `image/`, usare `image/png`. |

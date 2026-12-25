@@ -20,6 +20,15 @@ export const isEasyScoreFileName = (name = '') => name.toLowerCase().endsWith('.
 export const isTabSalaDocument = (data) =>
   !!data && typeof data === 'object' && data.kind === TAB_SALA_KIND
 
+const tabSalaInfo = (data) =>
+  data?.info && typeof data.info === 'object' ? data.info : {}
+
+const tabSalaField = (data, key) => {
+  if (data && data[key] != null) return data[key]
+  const info = tabSalaInfo(data)
+  return info[key] != null ? info[key] : undefined
+}
+
 const toNumber = (value) => {
   const n = typeof value === 'string' ? Number(value) : value
   return typeof n === 'number' && Number.isFinite(n) ? n : null
@@ -129,17 +138,123 @@ export const parseTabSala = (data) => {
   })
 }
 
-/** BPM del file (campo "bpm"), limitato all'intervallo del metronomo. Se manca: 120. */
+/** BPM del file (campo "bpm" o "info.bpm"), limitato all'intervallo del metronomo. Se manca: 120. */
 export const readTabSalaBpm = (data) => {
-  const bpm = toNumber(data?.bpm)
+  const bpm = toNumber(tabSalaField(data, 'bpm'))
   return bpm === null || bpm <= 0 ? DEFAULT_BPM : clamp(Math.round(bpm), MIN_BPM, MAX_BPM)
 }
 
-/** Click di conteggio prima dell'evidenziazione (campo "precount"). Se manca: 0. */
+/** Click di conteggio prima dell'evidenziazione (campo "precount" o "info.precount"). Se manca: 0. */
 export const readTabSalaPrecount = (data) => {
-  const precount = toNumber(data?.precount)
+  const precount = toNumber(tabSalaField(data, 'precount'))
   return precount === null || precount <= 0 ? 0 : clamp(Math.round(precount), 0, MAX_PRECOUNT)
 }
+
+const DEFAULT_PER_BAR = 4
+const MAX_PER_BAR = 12
+
+/** Pulsazioni per battuta (campo "perBar" o "info.perBar"). Se manca: 4. */
+export const readTabSalaPerBar = (data) => {
+  const perBar = toNumber(tabSalaField(data, 'perBar'))
+  return perBar === null || perBar <= 0 ? DEFAULT_PER_BAR : clamp(Math.round(perBar), 1, MAX_PER_BAR)
+}
+
+/** Secondo del video in cui cade il beat 1. Se manca: null. */
+export const readTabSalaVideoStart = (data) => {
+  const start = toNumber(tabSalaField(data, 'videoStart'))
+  return start === null || start < 0 ? null : start
+}
+
+const MAX_SYNC_OFFSET = 5
+
+/** Marker Sync: [{ beat, offset }], beat globale da 1, offset in secondi. */
+export const readTabSalaSyncMarks = (data) => {
+  const raw = tabSalaField(data, 'syncMarks')
+  if (!Array.isArray(raw)) return []
+  const seen = new Set()
+  const marks = []
+  raw.forEach((item) => {
+    const beat = Math.max(1, Math.round(toNumber(item?.beat) || 0))
+    const offsetRaw = toNumber(item?.offset)
+    if (!beat || seen.has(beat) || offsetRaw === null) return
+    seen.add(beat)
+    marks.push({
+      beat,
+      offset: clamp(Math.round(offsetRaw * 100) / 100, -MAX_SYNC_OFFSET, MAX_SYNC_OFFSET)
+    })
+  })
+  marks.sort((a, b) => a.beat - b.beat)
+  return marks
+}
+
+const syncOffsetAtBeat = (marks, beatNumber) => {
+  const beat = Math.max(1, Math.round(Number(beatNumber) || 1))
+  return (marks || []).reduce((sum, mark) => (mark.beat <= beat ? sum + mark.offset : sum), 0)
+}
+
+/** Secondo del video per il beat globale B, con start e marker Sync. */
+export const videoSecondsAtBeat = (score, beatNumber, bpm = score?.bpm) => {
+  const start = toNumber(score?.videoStart)
+  const tempo = toNumber(bpm)
+  if (start === null || tempo === null || tempo <= 0) return null
+  const beat = Math.max(1, Math.round(Number(beatNumber) || 1))
+  return Math.max(0, start + (beat - 1) * (60 / tempo) + syncOffsetAtBeat(score?.syncMarks, beat))
+}
+
+const bytesFromBase64 = (raw) => {
+  const clean = String(raw || '').replace(/\s+/g, '')
+  if (!clean) return null
+  try {
+    const binary = atob(clean)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+    return bytes
+  } catch {
+    return null
+  }
+}
+
+/** Video MP4 del file (campo "video": { name, type, data Base64 }). Se manca o è illeggibile: null. */
+export const readTabSalaVideo = (data) => {
+  const packed = data?.video
+  if (!packed || typeof packed !== 'object') return null
+  const bytes = bytesFromBase64(packed.data)
+  if (!bytes || bytes.length === 0) return null
+  const type = typeof packed.type === 'string' && packed.type.startsWith('video/')
+    ? packed.type
+    : 'video/mp4'
+  const blob = new Blob([bytes], { type })
+  return {
+    blob,
+    name: String(packed.name || 'video.mp4').slice(0, 120),
+    type,
+    url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : ''
+  }
+}
+
+export const scoreHasVideo = (score) => Boolean(score?.videoUrl || score?.videoBlob)
+
+/** Immagine da mostrare a spartito fermo (campo "idleImage": { name, type, data Base64 }). */
+export const readTabSalaIdleImage = (data) => {
+  const packed = data?.idleImage
+  if (!packed || typeof packed !== 'object') return null
+  const bytes = bytesFromBase64(packed.data)
+  if (!bytes || bytes.length === 0) return null
+  const type = typeof packed.type === 'string' && packed.type.startsWith('image/')
+    ? packed.type
+    : 'image/png'
+  const blob = new Blob([bytes], { type })
+  return {
+    blob,
+    name: String(packed.name || 'immagine').slice(0, 120),
+    type,
+    url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(blob) : ''
+  }
+}
+
+export const scoreHasIdleImage = (score) => Boolean(score?.idleImageUrl || score?.idleImageBlob)
+
+export const scoreHasStageMedia = (score) => scoreHasVideo(score) || scoreHasIdleImage(score)
 
 const MAX_STRUDEL_CODE = 200000
 const DEFAULT_BEATS_PER_CYCLE = 4
@@ -167,8 +282,26 @@ const stripEasyScoreExtension = (fileName) =>
 export const createTabSalaScore = (data, fileName, id) => {
   const pages = parseTabSala(data)
   const strudel = readTabSalaStrudel(data)
+  const video = readTabSalaVideo(data)
+  const idleImage = readTabSalaIdleImage(data)
+  const videoStart = readTabSalaVideoStart(data)
+  const syncMarks = readTabSalaSyncMarks(data)
   return {
     ...(strudel ? { strudel } : {}),
+    ...(video ? {
+      videoBlob: video.blob,
+      videoUrl: video.url,
+      videoName: video.name,
+      videoType: video.type
+    } : {}),
+    ...(idleImage ? {
+      idleImageBlob: idleImage.blob,
+      idleImageUrl: idleImage.url,
+      idleImageName: idleImage.name,
+      idleImageType: idleImage.type
+    } : {}),
+    ...(videoStart != null ? { videoStart } : {}),
+    ...(syncMarks.length ? { syncMarks } : {}),
     id,
     name: stripEasyScoreExtension(fileName),
     kind: TAB_SALA_KIND,
@@ -177,6 +310,7 @@ export const createTabSalaScore = (data, fileName, id) => {
     base64: pages[0].url,
     url: pages[0].url,
     bpm: readTabSalaBpm(data),
+    perBar: readTabSalaPerBar(data),
     precount: readTabSalaPrecount(data),
     zoom: 100
   }

@@ -117,30 +117,31 @@ const useStore = create(
           ...(score.kind ? { kind: score.kind } : {}),
           ...(score.precount ? { precount: score.precount } : {}),
           ...(score.strudel ? { strudel: score.strudel } : {}),
+          ...(score.perBar ? { perBar: score.perBar } : {}),
+          ...(score.videoStart != null ? { videoStart: score.videoStart } : {}),
+          ...(Array.isArray(score.syncMarks) && score.syncMarks.length ? { syncMarks: score.syncMarks } : {}),
+          ...(score.videoName ? { videoName: score.videoName } : {}),
+          ...(score.idleImageName ? { idleImageName: score.idleImageName } : {}),
           // NON salvare base64, url, file nel LocalStorage
         })),
         selectedFolder: state.selectedFolder,
         currentScoreIndex: state.currentScoreIndex
       }),
-      onRehydrateStorage: () => async (state) => {
-        // Quando si ripristina, carica le immagini da IndexedDB
-        if (state?.scores && state.scores.length > 0) {
-          try {
-            const scoresWithImages = await loadAllScoreImages(state.scores)
-            state.scores = scoresWithImages.map(score => ({
-              ...score,
-              // Assicurati che zoom sia sempre definito
-              zoom: score.zoom || 100
-            }))
-          } catch (error) {
+      onRehydrateStorage: () => (state) => {
+        // Quando si ripristina, carica immagini e video da IndexedDB e aggiorna lo store
+        if (!state?.scores?.length) return
+        loadAllScoreImages(state.scores)
+          .then((scoresWithImages) => {
+            useStore.setState({
+              scores: scoresWithImages.map((score) => ({
+                ...score,
+                zoom: score.zoom || 100
+              }))
+            })
+          })
+          .catch((error) => {
             console.error('Error loading images from IndexedDB:', error)
-            // Se IndexedDB fallisce, almeno mantieni i metadati
-            state.scores = state.scores.map(score => ({
-              ...score,
-              zoom: score.zoom || 100
-            }))
-          }
-        }
+          })
       }
     }
   )
